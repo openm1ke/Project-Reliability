@@ -1,0 +1,13 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Game Recommendation (dev-mode)" type="Application" factoryName="Application">
+    <option name="MAIN_CLASS_NAME" value="ru.school21.reliability.GameRecommendationServiceApplication" />
+    <module name="game-recommendation-service.main" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
+    <envs>
+      <env name="SPRING_PROFILES_ACTIVE" value="dev-mode" />
+    </envs>
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

@@ -1,0 +1,16 @@
+spring:
+  application:
+    name: game-recommendation-service
+
+server:
+  servlet:
+    encoding:
+      enabled: true
+      charset: UTF-8
+      force: true
+  tomcat:
+    uri-encoding: UTF-8
+
+external:
+  recommendation-service-base-url: http://recommendation-service:8080
+  game-service-base-url: http://game-service:8080

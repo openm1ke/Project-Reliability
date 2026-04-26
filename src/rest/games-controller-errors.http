@@ -1,0 +1,3 @@
+### Validation: missing required query param userId -> 400
+GET {{baseUrl}}/api/v1/games/recommendations
+Accept: application/json

@@ -1,0 +1,9 @@
+stub:
+  recommendation:
+    port: 8091
+  game:
+    port: 8092
+
+external:
+  recommendation-service-base-url: http://localhost:${stub.recommendation.port}
+  game-service-base-url: http://localhost:${stub.game.port}

@@ -1,0 +1,103 @@
+package ru.school21.reliability.adapter.config;
+
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.matching;
+import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+
+import com.github.tomakehurst.wiremock.WireMockServer;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Profile;
+
+/** WireMock stubs for local development profile. */
+@Profile("dev-mode")
+@Configuration
+public class DevModeStubConfiguration {
+
+  private final int recommendationPort;
+  private final int gamePort;
+
+  public DevModeStubConfiguration(
+      @Value("${stub.recommendation.port}") int recommendationPort,
+      @Value("${stub.game.port}") int gamePort) {
+    this.recommendationPort = recommendationPort;
+    this.gamePort = gamePort;
+  }
+
+  @Bean(destroyMethod = "stop")
+  WireMockServer recommendationStubServer() {
+    WireMockServer server = new WireMockServer(recommendationPort);
+    server.start();
+    configureRecommendationStubs(server);
+    return server;
+  }
+
+  @Bean(destroyMethod = "stop")
+  WireMockServer gameStubServer() {
+    WireMockServer server = new WireMockServer(gamePort);
+    server.start();
+    configureGameStubs(server);
+    return server;
+  }
+
+  private void configureRecommendationStubs(WireMockServer server) {
+    server.stubFor(
+        get(urlPathEqualTo("/recommendations"))
+            .withQueryParam("userId", equalTo("u-42"))
+            .atPriority(1)
+            .willReturn(
+                okJson(
+                    """
+                    {
+                      "gameIds": [101, 202]
+                    }
+                    """)));
+
+    server.stubFor(
+        get(urlPathEqualTo("/recommendations"))
+            .withQueryParam("userId", matching(".*"))
+            .atPriority(10)
+            .willReturn(
+                okJson(
+                    """
+                    {
+                      "gameIds": [101]
+                    }
+                    """)));
+  }
+
+  private void configureGameStubs(WireMockServer server) {
+    server.stubFor(
+        get(urlPathEqualTo("/games/101"))
+            .willReturn(
+                okJson(
+                    """
+                    {
+                      "id": 101,
+                      "title": "Portal 2",
+                      "genre": "Puzzle",
+                      "releaseYear": 2011
+                    }
+                    """)));
+
+    server.stubFor(
+        get(urlPathEqualTo("/games/202"))
+            .willReturn(
+                okJson(
+                    """
+                    {
+                      "id": 202,
+                      "title": "Hades",
+                      "genre": "Roguelike",
+                      "releaseYear": 2020
+                    }
+                    """)));
+
+    server.stubFor(
+        get(urlPathEqualTo("/games/404")).willReturn(aResponse().withStatus(404)));
+  }
+}

@@ -1,0 +1,9 @@
+### Recommended games (dev-mode stubs, user u-42)
+GET {{baseUrl}}/api/v1/games/recommendations?userId={{userId}}
+Accept: application/json
+
+###
+
+### Recommended games (fallback stub for any other userId)
+GET {{baseUrl}}/api/v1/games/recommendations?userId={{altUserId}}
+Accept: application/json
