@@ -35,4 +35,10 @@ public class GamesController {
         .map(gameMapper::toDto)
         .toList();
   }
+
+  /** Endpoint for demonstrating unified error handling. */
+  @GetMapping("/debug/fail")
+  public void failForDemo() {
+    throw new IllegalStateException("Simulated failure");
+  }
 }

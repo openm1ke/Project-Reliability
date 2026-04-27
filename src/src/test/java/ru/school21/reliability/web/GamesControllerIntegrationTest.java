@@ -3,6 +3,7 @@ package ru.school21.reliability.web;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -35,5 +36,23 @@ class GamesControllerIntegrationTest {
         .containsExactly(
             new GameDto(101L, "Portal 2", "Puzzle", 2011),
             new GameDto(202L, "Hades", "Roguelike", 2020));
+  }
+
+  @Test
+  void shouldReturnUnifiedErrorResponseWithoutInternalDetails() {
+    ResponseEntity<Map<String, Object>> response =
+        restTemplate.exchange(
+            "/api/v1/games/debug/fail",
+            HttpMethod.GET,
+            null,
+            new ParameterizedTypeReference<>() {});
+
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
+    assertThat(response.getBody())
+        .containsEntry("status", 500)
+        .containsEntry("error", "Internal Server Error")
+        .containsEntry("message", "Unexpected server error. Please try again later.")
+        .containsKey("timestamp")
+        .doesNotContainKeys("trace", "exception", "path");
   }
 }
