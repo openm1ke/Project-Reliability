@@ -1,0 +1,10 @@
+server:
+  tomcat:
+    threads:
+      max: 20
+      min-spare: 5
+    accept-count: 30
+
+logging:
+  level:
+    root: WARN
