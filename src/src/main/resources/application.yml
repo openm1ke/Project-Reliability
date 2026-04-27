@@ -17,3 +17,11 @@ external:
   http:
     connect-timeout: 2s
     read-timeout: 1s
+
+resilience4j:
+  ratelimiter:
+    instances:
+      games-recommendations:
+        limit-for-period: 1000
+        limit-refresh-period: 1s
+        timeout-duration: 0

@@ -1,5 +1,6 @@
 package ru.school21.reliability.web.error;
 
+import io.github.resilience4j.ratelimiter.RequestNotPermitted;
 import java.time.Instant;
 import java.util.Set;
 import org.springframework.http.HttpStatus;
@@ -16,8 +17,16 @@ public class GlobalExceptionHandler {
       "Unexpected server error. Please try again later.";
   private static final String UPSTREAM_TIMEOUT_MESSAGE =
       "Upstream service timeout. Please try again later.";
+  private static final String RATE_LIMIT_MESSAGE =
+      "Too many requests. Please retry later.";
   private static final Set<String> TIMEOUT_EXCEPTION_NAMES =
       Set.of("SocketTimeoutException", "HttpTimeoutException", "ConnectTimeoutException");
+
+  /** Handles rejected requests due to rate limiting. */
+  @ExceptionHandler(RequestNotPermitted.class)
+  public ResponseEntity<ApiErrorResponse> handleRateLimitExceeded() {
+    return buildResponse(HttpStatus.TOO_MANY_REQUESTS, RATE_LIMIT_MESSAGE);
+  }
 
   /** Handles external HTTP access errors and maps timeout to 504. */
   @ExceptionHandler(ResourceAccessException.class)

@@ -1,0 +1,7 @@
+resilience4j:
+  ratelimiter:
+    instances:
+      games-recommendations:
+        limit-for-period: 2
+        limit-refresh-period: 10s
+        timeout-duration: 0

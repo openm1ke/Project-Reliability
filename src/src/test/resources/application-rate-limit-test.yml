@@ -1,0 +1,13 @@
+stub:
+  recommendation:
+    port: 8191
+  game:
+    port: 8192
+
+resilience4j:
+  ratelimiter:
+    instances:
+      games-recommendations:
+        limit-for-period: 2
+        limit-refresh-period: 10s
+        timeout-duration: 0

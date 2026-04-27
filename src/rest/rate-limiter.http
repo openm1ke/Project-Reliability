@@ -1,0 +1,30 @@
+### Rate Limiter check (run app with profiles: dev-mode,rate-limit-test)
+### Expected for this file: first 2 requests -> 200, next requests -> 429
+
+### 1
+GET {{baseUrl}}/api/v1/games/recommendations?userId={{userId}}
+Accept: application/json
+
+###
+
+### 2
+GET {{baseUrl}}/api/v1/games/recommendations?userId={{userId}}
+Accept: application/json
+
+###
+
+### 3
+GET {{baseUrl}}/api/v1/games/recommendations?userId={{userId}}
+Accept: application/json
+
+###
+
+### 4
+GET {{baseUrl}}/api/v1/games/recommendations?userId={{userId}}
+Accept: application/json
+
+###
+
+### 5
+GET {{baseUrl}}/api/v1/games/recommendations?userId={{userId}}
+Accept: application/json

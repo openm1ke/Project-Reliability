@@ -1,5 +1,6 @@
 package ru.school21.reliability.web.controller;
 
+import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
 import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -28,6 +29,7 @@ public class GamesController {
   }
 
   /** Returns recommended games for the given user id. */
+  @RateLimiter(name = "games-recommendations")
   @GetMapping("/recommendations")
   public List<GameDto> getRecommendedGames(@RequestParam String userId) {
     return recommendationGateway.findRecommendedGameIds(userId).stream()
