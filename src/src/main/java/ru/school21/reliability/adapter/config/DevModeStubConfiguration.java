@@ -59,6 +59,22 @@ public class DevModeStubConfiguration {
 
     server.stubFor(
         get(urlPathEqualTo("/recommendations"))
+            .withQueryParam("userId", equalTo("u-timeout"))
+            .atPriority(2)
+            .willReturn(
+                aResponse()
+                    .withStatus(200)
+                    .withHeader("Content-Type", "application/json")
+                    .withFixedDelay(1200)
+                    .withBody(
+                        """
+                        {
+                          "gameIds": [101]
+                        }
+                        """)));
+
+    server.stubFor(
+        get(urlPathEqualTo("/recommendations"))
             .withQueryParam("userId", matching(".*"))
             .atPriority(10)
             .willReturn(

@@ -277,3 +277,86 @@
    - успешный вызов `/api/v1/games/recommendations`
    - ошибочный вызов `/api/v1/games/debug/fail` с проверкой единого формата ошибки и отсутствия `trace/exception/path`
    - файл: `src/test/java/ru/school21/reliability/web/GamesControllerIntegrationTest.java`
+
+# Задание 4. Timeouts
+
+## Вопросы тимлида и ответы
+
+1. **Чем отличается connection timeout от request timeout?**
+   - `connection timeout` ограничивает время установления TCP-соединения до внешнего сервиса.
+   - `request timeout` (read/response timeout) ограничивает ожидание ответа после отправки запроса.
+
+2. **К чему может привести ситуация, когда таймаут очень большой или не ограничен?**
+   - Потоки и сокеты будут долго заняты зависшими запросами.
+   - Под нагрузкой это ведет к росту очередей, деградации latency и отказам для новых клиентов.
+   - Усложняется восстановление после проблем во внешнем сервисе.
+
+3. **Как настроить таймауты для выбранного ранее http client?**
+   - Для `RestClient` через `ClientHttpRequestFactory`:
+     - `connectTimeout`
+     - `readTimeout`
+   - Значения читаются из `application.yml`, чтобы менять их без правки кода.
+
+4. **Можно ли настроить таймаут для endpoint? Где лучше сделать — в самом сервисе или на прокси?**
+   - Можно и там, и там.
+   - В сервисе: ближе к бизнес-логике и внешним вызовам, лучше контроль зависимостей.
+   - На прокси: централизованная защита периметра.
+   - Практично использовать оба уровня: внутренние таймауты короче, чем внешние на прокси.
+
+5. **Как должны соотноситься таймаут входящего запроса и таймауты исходящих запросов к поставщикам?**
+   - Исходящие таймауты должны быть меньше входящего budget.
+   - Иначе сервис может не успеть вернуть клиенту контролируемую ошибку в срок.
+
+6. **Как определить оптимальную величину таймаута?**
+   - По метрикам latency (например, p95/p99), SLA и результатам нагрузочных тестов.
+   - Таймаут выбирают как компромисс между устойчивостью и долей ложных timeout.
+   - Значение нужно периодически пересматривать по прод-метрикам.
+
+## Короткий конспект: SLA, метрики и таймауты
+
+1. **Что такое SLA**
+   - SLA — это целевой уровень сервиса (например: `99%` запросов быстрее `800ms`, ошибок не более `1%`).
+   - Для endpoint это общий бюджет времени на весь путь обработки запроса.
+
+2. **Какие метрики смотреть**
+   - `Latency p50/p95/p99`: насколько быстро отвечает сервис и есть ли «тяжелый хвост».
+   - `Error rate`: доля ошибок, особенно `5xx` и отдельно `504`.
+   - `RPS/throughput`: сколько запросов в секунду приходит.
+   - `Saturation`: загрузка потоков, очередей, CPU, памяти.
+
+3. **Как читать percentiles**
+   - `p95 = 400ms` означает: 95% запросов завершились быстрее 400ms.
+   - `p99` обычно показывает редкие, но самые болезненные задержки.
+
+4. **Зачем тут таймауты**
+   - Таймаут ограничивает время ожидания зависшего внешнего сервиса.
+   - Это защищает потоки/сокеты от «вечной» блокировки и снижает каскадные деградации.
+   - При timeout клиент получает предсказуемый ответ (`504`), а не хаотичную задержку/падение.
+
+5. **Практическое правило настройки**
+   - Таймауты внешних вызовов должны быть меньше входящего SLA-budget вашего endpoint.
+   - Пример: если общий SLA endpoint `800ms`, то суммарно на внешние вызовы нужно закладывать меньше `800ms` и оставлять запас на внутреннюю обработку.
+
+## Сделано
+
+1. Явно настроены `connection timeout` и `request/read timeout` для внешних вызовов `RestClient`:
+   - `src/main/java/ru/school21/reliability/adapter/config/ExternalHttpClientProperties.java`
+   - `src/main/java/ru/school21/reliability/adapter/config/HttpClientConfiguration.java`
+   - `src/main/java/ru/school21/reliability/adapter/recommendation/RecommendationGateway.java`
+   - `src/main/java/ru/school21/reliability/adapter/game/GameGateway.java`
+2. Таймауты вынесены в конфигурацию Spring Boot:
+   - `src/main/resources/application.yml`
+   - `src/main/resources/application-dev-mode.yml`
+3. Сэмулирован долгий ответ внешнего recommendation-сервиса:
+   - для `userId=u-timeout` добавлен фиксированный delay в WireMock stub
+   - `src/main/java/ru/school21/reliability/adapter/config/DevModeStubConfiguration.java`
+4. Ошибка timeout пробрасывается клиенту в едином формате, как в задании 3:
+   - `504 Gateway Timeout`
+   - сообщение: `"Upstream service timeout. Please try again later."`
+   - `src/main/java/ru/school21/reliability/web/error/GlobalExceptionHandler.java`
+5. Добавлен интеграционный тест timeout-кейса:
+   - `shouldReturnGatewayTimeoutWhenUpstreamIsSlow`
+   - `src/test/java/ru/school21/reliability/web/GamesControllerIntegrationTest.java`
+6. Дополнительно покрыт connection-timeout сценарий:
+   - `shouldReturnGatewayTimeoutWhenUpstreamConnectionTimesOut`
+   - `src/test/java/ru/school21/reliability/web/ConnectionTimeoutIntegrationTest.java`

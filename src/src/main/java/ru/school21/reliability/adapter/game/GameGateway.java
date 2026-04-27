@@ -1,6 +1,8 @@
 package ru.school21.reliability.adapter.game;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.http.client.ClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import ru.school21.reliability.adapter.game.dto.GameDetailsResponse;
@@ -12,8 +14,12 @@ public class GameGateway {
   private final RestClient gameRestClient;
 
   public GameGateway(
-      RestClient.Builder builder, @Value("${external.game-service-base-url}") String baseUrl) {
-    this.gameRestClient = builder.baseUrl(baseUrl).build();
+      RestClient.Builder builder,
+      @Qualifier("externalClientHttpRequestFactory")
+          ClientHttpRequestFactory externalClientHttpRequestFactory,
+      @Value("${external.game-service-base-url}") String baseUrl) {
+    this.gameRestClient =
+        builder.requestFactory(externalClientHttpRequestFactory).baseUrl(baseUrl).build();
   }
 
   /** Gets game details by id from external game service. */

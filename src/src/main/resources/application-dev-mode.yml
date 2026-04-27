@@ -7,3 +7,6 @@ stub:
 external:
   recommendation-service-base-url: http://localhost:${stub.recommendation.port}
   game-service-base-url: http://localhost:${stub.game.port}
+  http:
+    connect-timeout: 500ms
+    read-timeout: 300ms

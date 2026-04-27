@@ -55,4 +55,22 @@ class GamesControllerIntegrationTest {
         .containsKey("timestamp")
         .doesNotContainKeys("trace", "exception", "path");
   }
+
+  @Test
+  void shouldReturnGatewayTimeoutWhenUpstreamIsSlow() {
+    ResponseEntity<Map<String, Object>> response =
+        restTemplate.exchange(
+            "/api/v1/games/recommendations?userId=u-timeout",
+            HttpMethod.GET,
+            null,
+            new ParameterizedTypeReference<>() {});
+
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.GATEWAY_TIMEOUT);
+    assertThat(response.getBody())
+        .containsEntry("status", 504)
+        .containsEntry("error", "Gateway Timeout")
+        .containsEntry("message", "Upstream service timeout. Please try again later.")
+        .containsKey("timestamp")
+        .doesNotContainKeys("trace", "exception", "path");
+  }
 }

@@ -14,3 +14,6 @@ server:
 external:
   recommendation-service-base-url: http://recommendation-service:8080
   game-service-base-url: http://game-service:8080
+  http:
+    connect-timeout: 2s
+    read-timeout: 1s

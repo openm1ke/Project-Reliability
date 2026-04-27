@@ -2,8 +2,10 @@ package ru.school21.reliability.adapter.recommendation;
 
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
+import org.springframework.http.client.ClientHttpRequestFactory;
 import ru.school21.reliability.adapter.recommendation.dto.RecommendationIdsResponse;
 
 /** Gateway for recommendation service integration. */
@@ -14,8 +16,11 @@ public class RecommendationGateway {
 
   public RecommendationGateway(
       RestClient.Builder builder,
+      @Qualifier("externalClientHttpRequestFactory")
+          ClientHttpRequestFactory externalClientHttpRequestFactory,
       @Value("${external.recommendation-service-base-url}") String baseUrl) {
-    this.recommendationRestClient = builder.baseUrl(baseUrl).build();
+    this.recommendationRestClient =
+        builder.requestFactory(externalClientHttpRequestFactory).baseUrl(baseUrl).build();
   }
 
   /** Gets recommended game ids from external recommendation service. */
