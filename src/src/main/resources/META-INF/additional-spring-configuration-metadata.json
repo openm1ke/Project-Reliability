@@ -24,6 +24,16 @@
       "name": "retry.recommendation.multiplier",
       "type": "java.lang.Double",
       "description": "Backoff multiplier for retry delay."
+    },
+    {
+      "name": "cache.game-details.ttl",
+      "type": "java.time.Duration",
+      "description": "Time to live for cached game details entries."
+    },
+    {
+      "name": "cache.game-details.maximum-size",
+      "type": "java.lang.Long",
+      "description": "Maximum number of game details entries in local cache."
     }
   ]
 }

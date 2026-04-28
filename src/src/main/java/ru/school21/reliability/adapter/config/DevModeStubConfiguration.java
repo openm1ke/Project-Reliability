@@ -83,6 +83,18 @@ public class DevModeStubConfiguration {
             .atPriority(3)
             .willReturn(aResponse().withStatus(500)));
 
+    server.stubFor(
+        get(urlPathEqualTo(RECOMMENDATIONS_PATH))
+            .withQueryParam(USER_ID_PARAM, equalTo("u-cache"))
+            .atPriority(4)
+            .willReturn(
+                okJson(
+                    """
+                    {
+                      "gameIds": [303]
+                    }
+                    """)));
+
     String retryScenario = "recommendation-retry-scenario";
     server.stubFor(
         get(urlPathEqualTo(RECOMMENDATIONS_PATH))
@@ -90,7 +102,7 @@ public class DevModeStubConfiguration {
             .inScenario(retryScenario)
             .whenScenarioStateIs(Scenario.STARTED)
             .willSetStateTo("second-fail")
-            .atPriority(4)
+            .atPriority(5)
             .willReturn(aResponse().withStatus(500)));
 
     server.stubFor(
@@ -99,7 +111,7 @@ public class DevModeStubConfiguration {
             .inScenario(retryScenario)
             .whenScenarioStateIs("second-fail")
             .willSetStateTo("success")
-            .atPriority(4)
+            .atPriority(5)
             .willReturn(aResponse().withStatus(500)));
 
     server.stubFor(
@@ -107,7 +119,7 @@ public class DevModeStubConfiguration {
             .withQueryParam(USER_ID_PARAM, equalTo("u-retry"))
             .inScenario(retryScenario)
             .whenScenarioStateIs("success")
-            .atPriority(4)
+            .atPriority(5)
             .willReturn(
                 okJson(
                     """
@@ -158,5 +170,28 @@ public class DevModeStubConfiguration {
 
     server.stubFor(
         get(urlPathEqualTo("/games/404")).willReturn(aResponse().withStatus(404)));
+
+    String gameCacheScenario = "game-details-cache-scenario";
+    server.stubFor(
+        get(urlPathEqualTo("/games/303"))
+            .inScenario(gameCacheScenario)
+            .whenScenarioStateIs(Scenario.STARTED)
+            .willSetStateTo("failed-after-success")
+            .willReturn(
+                okJson(
+                    """
+                    {
+                      "id": 303,
+                      "title": "Celeste",
+                      "genre": "Platformer",
+                      "releaseYear": 2018
+                    }
+                    """)));
+
+    server.stubFor(
+        get(urlPathEqualTo("/games/303"))
+            .inScenario(gameCacheScenario)
+            .whenScenarioStateIs("failed-after-success")
+            .willReturn(aResponse().withStatus(500)));
   }
 }

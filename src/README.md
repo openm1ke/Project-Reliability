@@ -723,3 +723,108 @@
 3. Когда вернется ошибка вместо fallback:
    - если `fallback.recommendation.enabled=false`, fallback-метод пробрасывает исходное исключение;
    - тогда ответ формируется общим обработчиком ошибок (`5xx`/`503` в зависимости от причины).
+
+# Задание 9. Cache
+
+## Вопросы тимлида и ответы
+
+1. **Для чего нужно кэширование?**
+   - Чтобы не делать лишние сетевые/базовые запросы к одним и тем же данным.
+   - Это снижает latency и нагрузку на внешние сервисы.
+
+2. **Какие риски несет кэш и как с ними бороться?**
+   - Главный риск: устаревшие данные (stale data).
+   - Снижаем риск через TTL, ограничение размера, стратегию инвалидации и выборочноe кэширование только подходящих данных.
+
+3. **Какие данные стоит кэшировать?**
+   - Чаще кэшируют данные, которые часто читаются и относительно редко меняются.
+   - В нашем кейсе кэшируем детали игр (`game details`) — они подходят лучше, чем быстро меняющиеся данные вроде текущих цен/курсов.
+
+4. **Как связано кэширование с Fallback?**
+   - Кэш может выступать источником fallback-ответа при сбое upstream.
+   - Даже если внешний сервис начал ошибаться, можно вернуть ранее успешно полученные данные.
+
+5. **Локальный vs распределенный кэш?**
+   - Локальный: простой и быстрый, но данные живут только в одном экземпляре приложения.
+   - Распределенный: общий для всех инстансов, но сложнее в эксплуатации и обычно медленнее локального.
+
+6. **От чего зависит TTL?**
+   - От скорости изменения данных, требований к актуальности и допустимой доли устаревших ответов.
+   - TTL — это компромисс между свежестью данных и производительностью.
+
+## Как устроен наш кэш (Caffeine)
+
+1. Где именно кэшируем:
+   - На методе `GameGateway.findGameById(...)` стоит `@Cacheable(cacheNames = "gameDetails", key = "#gameId")`.
+   - Ключ кэша — `gameId`, значение — `GameDetailsResponse`.
+
+2. Что происходит при вызове:
+   - Если `gameId` нет в кэше, идем во внешний game-service и кладем успешный ответ в кэш.
+   - Если `gameId` уже есть в кэше, возвращаем значение локально, без сетевого вызова.
+
+3. Какой CacheManager используем:
+   - `CaffeineCacheManager` в `CacheConfiguration`.
+   - Для кэша `gameDetails` задаем политику:
+     - `expireAfterWrite(ttl)` — запись живет ограниченное время после создания.
+     - `maximumSize(maximum-size)` — верхний предел количества записей в памяти.
+
+4. Что означают параметры:
+   - `cache.game-details.ttl`: время жизни записи (например, `5m`, `30s`).
+   - `cache.game-details.maximum-size`: максимальный размер локального кэша (количество ключей).
+   - Эти параметры позволяют балансировать свежесть данных, скорость ответов и расход памяти.
+
+## Почему в cache-сценарии не срабатывают Retry/Circuit Breaker/Fallback
+
+1. В нашем сценарии `u-cache` recommendation-service стабильно возвращает `gameId=303`.
+2. Критичный участок — вызов `GameGateway.findGameById(303)`, где стоит `@Cacheable`.
+3. Первый запрос:
+   - кэша нет -> идем во внешний game-service -> получаем `200` -> сохраняем значение в кэш.
+4. Второй запрос:
+   - запись по `gameId=303` уже есть -> ответ возвращается из кэша без внешнего вызова.
+5. Поэтому на втором запросе:
+   - не возникает исключения внешнего вызова;
+   - `Retry/Circuit Breaker/Fallback` не вступают в работу;
+   - клиент сразу получает данные из локального кэша.
+
+## Сделано
+
+1. Подключено локальное кэширование через Caffeine:
+   - `org.springframework.boot:spring-boot-starter-cache`
+   - `com.github.ben-manes.caffeine:caffeine:3.1.8`
+   - файл: `build.gradle.kts`
+2. Включен Spring Cache:
+   - `@EnableCaching`
+   - файл: `src/main/java/ru/school21/reliability/GameRecommendationServiceApplication.java`
+3. Реализовано кэширование ответов сервиса с информацией об играх:
+   - `@Cacheable(cacheNames = "gameDetails", key = "#gameId")` на `GameGateway.findGameById(...)`
+   - файл: `src/main/java/ru/school21/reliability/adapter/game/GameGateway.java`
+4. Настроен локальный Caffeine CacheManager:
+   - TTL + ограничение размера кэша
+   - файлы:
+     - `src/main/java/ru/school21/reliability/adapter/config/CacheConfiguration.java`
+     - `src/main/java/ru/school21/reliability/adapter/config/GameDetailsCacheProperties.java`
+5. Вынесены параметры кэширования в Spring Boot конфиг:
+   - `cache.game-details.ttl`
+   - `cache.game-details.maximum-size`
+   - файл: `src/main/resources/application.yml`
+6. Настроены stubs для cache-сценария:
+   - recommendation для `userId=u-cache` возвращает `gameIds=[303]`
+   - game-service для `id=303`: сначала `200`, затем ошибки `500`
+   - файл: `src/main/java/ru/school21/reliability/adapter/config/DevModeStubConfiguration.java`
+7. Добавлен интеграционный тест:
+   - `shouldReturnCachedGameDetailsEvenWhenGameServiceStartsFailing`
+   - файл: `src/test/java/ru/school21/reliability/web/CacheIntegrationTest.java`
+   - проверка: первый и второй вызов возвращают `200` и одинаковые данные игры, даже после перехода game-stub в ошибки.
+8. Добавлен тестовый профиль для cache-кейса:
+   - `src/test/resources/application-cache-test.yml`
+9. Добавлен runtime-профиль для ручной проверки cache-параметров:
+   - `src/main/resources/application-cache-test.yml`
+   - в нем установлены отличающиеся параметры:
+     - `cache.game-details.ttl=30s`
+     - `cache.game-details.maximum-size=50`
+10. Добавлен REST-файл для ручной проверки кэша:
+   - `rest/cache.http`
+   - запуск приложения: `dev-mode,cache-test`
+11. Добавлен Run Configuration для IDEA:
+   - `Game Recommendation (cache-test)`
+   - файл: `.idea/runConfigurations/Game_Recommendation_cache_test.xml`

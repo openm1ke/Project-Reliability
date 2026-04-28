@@ -2,6 +2,7 @@ package ru.school21.reliability.adapter.game;
 
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.http.client.ClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -23,6 +24,7 @@ public class GameGateway {
   }
 
   /** Gets game details by id from external game service. */
+  @Cacheable(cacheNames = "gameDetails", key = "#gameId")
   public GameDetailsResponse findGameById(long gameId) {
     return gameRestClient.get()
         .uri(uriBuilder -> uriBuilder.path("/games/{id}").build(gameId))

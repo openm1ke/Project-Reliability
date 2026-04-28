@@ -1,0 +1,14 @@
+### Cache check (run app with profiles: dev-mode,cache-test)
+### Expected:
+### 1st request -> 200 (game-service returns game details and value is cached)
+### 2nd request -> 200 (game-service already fails for this id, but response is served from cache)
+
+### 1
+GET {{baseUrl}}/api/v1/games/recommendations?userId=u-cache
+Accept: application/json
+
+###
+
+### 2
+GET {{baseUrl}}/api/v1/games/recommendations?userId=u-cache
+Accept: application/json

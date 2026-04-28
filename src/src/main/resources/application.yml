@@ -45,3 +45,8 @@ fallback:
   recommendation:
     enabled: false
     default-game-ids: [101]
+
+cache:
+  game-details:
+    ttl: 5m
+    maximum-size: 1000

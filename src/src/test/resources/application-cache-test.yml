@@ -1,0 +1,10 @@
+stub:
+  recommendation:
+    port: 8791
+  game:
+    port: 8792
+
+cache:
+  game-details:
+    ttl: 10m
+    maximum-size: 100

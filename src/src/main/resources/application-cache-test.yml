@@ -1,0 +1,4 @@
+cache:
+  game-details:
+    ttl: 30s
+    maximum-size: 50
