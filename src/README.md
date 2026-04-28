@@ -646,6 +646,9 @@
 9. Добавлен bash-скрипт для ручного прогона retry-сценария:
    - `scripts/check-retry.sh`
    - скрипт отправляет запрос `userId=u-retry` и выводит HTTP-код, `time_total_sec` и тело ответа.
+10. Добавлен REST-файл для ручной проверки retry:
+   - `rest/retry.http`
+   - запуск приложения: `dev-mode,retry-test`
 
 ## Практические уточнения по Retry
 
@@ -662,3 +665,61 @@
    - обычно не ретраим `403 Forbidden` (как правило, не временная проблема);
    - ограниченно ретраим `429`, `5xx` и timeout-ошибки;
    - всегда ограничиваем число попыток и задержку, чтобы не создать retry storm.
+
+# Задание 8. Fallback
+
+## Вопросы тимлида и ответы
+
+1. **Для чего нужен Fallback?**
+   - Fallback дает клиенту альтернативный ответ, когда основной источник данных недоступен.
+   - Это снижает число жестких ошибок и улучшает пользовательский опыт.
+
+2. **Что можно вернуть клиенту при отсутствии актуальных данных?**
+   - Рекомендацию по умолчанию, частичный результат, кэшированный ответ или понятное сервисное сообщение.
+   - Важно явно обозначать, что это деградированный/резервный ответ.
+
+3. **Когда нельзя возвращать альтернативный содержательный ответ вместо ошибки?**
+   - Когда есть требования строгой точности/актуальности (финансы, юридически значимые операции, критичные бизнес-решения).
+   - Когда fallback может ввести пользователя в заблуждение и причинить ущерб.
+
+## Сделано
+
+1. Реализован fallback на вызове recommendation-сервиса через resilience4j Circuit Breaker:
+   - `@CircuitBreaker(..., fallbackMethod = "fallbackRecommendations")`
+   - файл: `src/main/java/ru/school21/reliability/adapter/recommendation/RecommendationGateway.java`
+2. Добавлена настройка рекомендации по умолчанию в Spring Boot конфиг:
+   - `fallback.recommendation.default-game-ids`
+   - файл: `src/main/resources/application.yml`
+3. Добавлен рубильник включения fallback:
+   - `fallback.recommendation.enabled`
+   - по умолчанию `false`, чтобы поведение без fallback было явным
+   - файл: `src/main/resources/application.yml`
+4. Добавлены профильные настройки для ручной и тестовой проверки:
+   - runtime: `src/main/resources/application-fallback-test.yml`
+   - test: `src/test/resources/application-fallback-test.yml`
+5. Добавлен интеграционный тест fallback-сценария:
+   - `shouldReturnFallbackRecommendationWhenRecommendationServiceIsDown`
+   - файл: `src/test/java/ru/school21/reliability/web/FallbackIntegrationTest.java`
+   - проверка: при падении recommendation-сервиса возвращается `200` и рекомендация по умолчанию.
+6. Добавлен интеграционный тест с выключенным fallback:
+   - `shouldReturnServerErrorWhenFallbackIsDisabled`
+   - файл: `src/test/java/ru/school21/reliability/web/FallbackDisabledIntegrationTest.java`
+   - проверка: при `fallback.enabled=false` возвращается `500`, а не fallback-ответ.
+7. Добавлен REST-файл для ручной проверки fallback:
+   - `rest/fallback.http`
+   - запуск приложения: `dev-mode,fallback-test`
+
+## Как вместе работают Retry, Circuit Breaker и Fallback
+
+1. Цепочка на методе `RecommendationGateway.findRecommendedGameIds(...)`:
+   - сначала отрабатывают попытки `Retry` (если ошибка входит в retry-список);
+   - ошибки попыток учитываются в статистике `Circuit Breaker`;
+   - если после retry ошибка сохраняется (или breaker уже `OPEN`), `Circuit Breaker` вызывает `fallbackMethod`.
+
+2. Почему при падении upstream мы получаем `200`, а не `500`:
+   - у `@CircuitBreaker` задан `fallbackMethod = "fallbackRecommendations"`;
+   - fallback-метод возвращает список `defaultGameIds`, поэтому контроллер получает валидный результат и отвечает `200`.
+
+3. Когда вернется ошибка вместо fallback:
+   - если `fallback.recommendation.enabled=false`, fallback-метод пробрасывает исходное исключение;
+   - тогда ответ формируется общим обработчиком ошибок (`5xx`/`503` в зависимости от причины).

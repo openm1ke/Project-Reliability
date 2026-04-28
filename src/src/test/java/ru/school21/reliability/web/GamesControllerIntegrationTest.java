@@ -15,7 +15,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.ActiveProfiles;
 import ru.school21.reliability.web.dto.GameDto;
 
-@ActiveProfiles("dev-mode")
+@ActiveProfiles({"dev-mode", "games-test"})
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class GamesControllerIntegrationTest {
 

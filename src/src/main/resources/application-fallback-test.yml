@@ -1,0 +1,4 @@
+fallback:
+  recommendation:
+    enabled: true
+    default-game-ids: [202]

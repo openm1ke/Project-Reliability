@@ -1,6 +1,16 @@
 {
   "properties": [
     {
+      "name": "fallback.recommendation.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Enable fallback recommendations when recommendation service call fails."
+    },
+    {
+      "name": "fallback.recommendation.default-game-ids",
+      "type": "java.util.List<java.lang.Long>",
+      "description": "Fallback game IDs returned when fallback is enabled and upstream fails."
+    },
+    {
       "name": "retry.recommendation.max-attempts",
       "type": "java.lang.Integer",
       "description": "Maximum retry attempts for recommendation service calls."

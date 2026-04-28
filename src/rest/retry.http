@@ -1,0 +1,5 @@
+### Retry check (run app with profiles: dev-mode,retry-test)
+### Expected: HTTP 200 and recommendation for game 101 (after internal retries)
+
+GET {{baseUrl}}/api/v1/games/recommendations?userId=u-retry
+Accept: application/json

@@ -8,7 +8,10 @@ import org.springframework.http.client.SimpleClientHttpRequestFactory;
 
 /** Configures outbound HTTP client factory with explicit timeouts. */
 @Configuration
-@EnableConfigurationProperties(ExternalHttpClientProperties.class)
+@EnableConfigurationProperties({
+  ExternalHttpClientProperties.class,
+  FallbackRecommendationProperties.class
+})
 public class HttpClientConfiguration {
 
   @Bean(name = "externalClientHttpRequestFactory")

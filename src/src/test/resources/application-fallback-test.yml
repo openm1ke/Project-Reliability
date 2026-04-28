@@ -1,0 +1,16 @@
+stub:
+  recommendation:
+    port: 8491
+  game:
+    port: 8492
+
+retry:
+  recommendation:
+    max-attempts: 1
+    delay-ms: 10
+    multiplier: 1.0
+
+fallback:
+  recommendation:
+    enabled: true
+    default-game-ids: [202]

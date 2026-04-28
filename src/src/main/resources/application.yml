@@ -40,3 +40,8 @@ retry:
     max-attempts: 3
     delay-ms: 100
     multiplier: 1.0
+
+fallback:
+  recommendation:
+    enabled: false
+    default-game-ids: [101]

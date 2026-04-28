@@ -1,0 +1,16 @@
+stub:
+  recommendation:
+    port: 8691
+  game:
+    port: 8692
+
+retry:
+  recommendation:
+    max-attempts: 1
+    delay-ms: 10
+    multiplier: 1.0
+
+fallback:
+  recommendation:
+    enabled: false
+    default-game-ids: [202]

@@ -1,0 +1,5 @@
+stub:
+  recommendation:
+    port: 8591
+  game:
+    port: 8592

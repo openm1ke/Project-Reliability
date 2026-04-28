@@ -1,0 +1,5 @@
+### Fallback check (run app with profiles: dev-mode,fallback-test)
+### Expected: HTTP 200 and fallback recommendation (game 202)
+
+GET {{baseUrl}}/api/v1/games/recommendations?userId=u-cb-fail
+Accept: application/json

@@ -19,6 +19,9 @@ import org.springframework.context.annotation.Profile;
 @Configuration
 public class DevModeStubConfiguration {
 
+  private static final String RECOMMENDATIONS_PATH = "/recommendations";
+  private static final String USER_ID_PARAM = "userId";
+
   private final int recommendationPort;
   private final int gamePort;
 
@@ -47,8 +50,8 @@ public class DevModeStubConfiguration {
 
   private void configureRecommendationStubs(WireMockServer server) {
     server.stubFor(
-        get(urlPathEqualTo("/recommendations"))
-            .withQueryParam("userId", equalTo("u-42"))
+        get(urlPathEqualTo(RECOMMENDATIONS_PATH))
+            .withQueryParam(USER_ID_PARAM, equalTo("u-42"))
             .atPriority(1)
             .willReturn(
                 okJson(
@@ -59,8 +62,8 @@ public class DevModeStubConfiguration {
                     """)));
 
     server.stubFor(
-        get(urlPathEqualTo("/recommendations"))
-            .withQueryParam("userId", equalTo("u-timeout"))
+        get(urlPathEqualTo(RECOMMENDATIONS_PATH))
+            .withQueryParam(USER_ID_PARAM, equalTo("u-timeout"))
             .atPriority(2)
             .willReturn(
                 aResponse()
@@ -75,15 +78,15 @@ public class DevModeStubConfiguration {
                         """)));
 
     server.stubFor(
-        get(urlPathEqualTo("/recommendations"))
-            .withQueryParam("userId", equalTo("u-cb-fail"))
+        get(urlPathEqualTo(RECOMMENDATIONS_PATH))
+            .withQueryParam(USER_ID_PARAM, equalTo("u-cb-fail"))
             .atPriority(3)
             .willReturn(aResponse().withStatus(500)));
 
     String retryScenario = "recommendation-retry-scenario";
     server.stubFor(
-        get(urlPathEqualTo("/recommendations"))
-            .withQueryParam("userId", equalTo("u-retry"))
+        get(urlPathEqualTo(RECOMMENDATIONS_PATH))
+            .withQueryParam(USER_ID_PARAM, equalTo("u-retry"))
             .inScenario(retryScenario)
             .whenScenarioStateIs(Scenario.STARTED)
             .willSetStateTo("second-fail")
@@ -91,8 +94,8 @@ public class DevModeStubConfiguration {
             .willReturn(aResponse().withStatus(500)));
 
     server.stubFor(
-        get(urlPathEqualTo("/recommendations"))
-            .withQueryParam("userId", equalTo("u-retry"))
+        get(urlPathEqualTo(RECOMMENDATIONS_PATH))
+            .withQueryParam(USER_ID_PARAM, equalTo("u-retry"))
             .inScenario(retryScenario)
             .whenScenarioStateIs("second-fail")
             .willSetStateTo("success")
@@ -100,8 +103,8 @@ public class DevModeStubConfiguration {
             .willReturn(aResponse().withStatus(500)));
 
     server.stubFor(
-        get(urlPathEqualTo("/recommendations"))
-            .withQueryParam("userId", equalTo("u-retry"))
+        get(urlPathEqualTo(RECOMMENDATIONS_PATH))
+            .withQueryParam(USER_ID_PARAM, equalTo("u-retry"))
             .inScenario(retryScenario)
             .whenScenarioStateIs("success")
             .atPriority(4)
@@ -114,8 +117,8 @@ public class DevModeStubConfiguration {
                     """)));
 
     server.stubFor(
-        get(urlPathEqualTo("/recommendations"))
-            .withQueryParam("userId", matching(".*"))
+        get(urlPathEqualTo(RECOMMENDATIONS_PATH))
+            .withQueryParam(USER_ID_PARAM, matching(".*"))
             .atPriority(10)
             .willReturn(
                 okJson(
