@@ -579,3 +579,86 @@
    - В `application.yml`: `5`.
    - В тестовом профиле: `2`.
    - Если пробные вызовы успешны — breaker закрывается; если нет — снова открывается.
+
+# Задание 7. Retry
+
+## Вопросы тимлида и ответы
+
+1. **Для чего нужен Retry?**
+   - Retry нужен для автоматического повтора временно неуспешного вызова (сеть, кратковременный сбой upstream, перегрузка).
+   - Цель: повысить вероятность успешного ответа без ручного повтора со стороны клиента.
+
+2. **Какие параметры можно настраивать?**
+   - `maxAttempts` — максимум попыток (включая первую).
+   - `delay` между попытками.
+   - `multiplier` (для роста задержки).
+   - список исключений/статусов, для которых retry разрешен.
+
+3. **Что такое exponential backoff и чем отличается от обычного повтора?**
+   - Обычный повтор: фиксированная задержка между попытками.
+   - Exponential backoff: задержка растет (например, 100ms -> 200ms -> 400ms), уменьшая давление на проблемный сервис.
+
+4. **Как выбрать минимальный интервал до повтора?**
+   - По latency и SLA: повтор не должен выходить за общий budget запроса.
+   - Интервал должен быть достаточным, чтобы кратковременная проблема успела уйти.
+
+5. **Почему важно ограничивать число попыток?**
+   - Бесконечные/длинные повторы увеличивают задержки, перегружают зависимые сервисы и усиливают каскадные сбои.
+
+6. **При всех ли ошибках нужно делать Retry (403/429)?**
+   - Нет, не при всех.
+   - `403 Forbidden` обычно не временная ошибка доступа — повторять бессмысленно.
+   - `429 Too Many Requests` может быть временной, повтор допустим с паузой (желательно с учетом `Retry-After`).
+
+## Сделано
+
+1. Добавлена библиотека Spring Retry:
+   - `org.springframework.retry:spring-retry`
+   - файл: `build.gradle.kts`
+2. Включен механизм retry в приложении:
+   - `@EnableRetry`
+   - файл: `src/main/java/ru/school21/reliability/GameRecommendationServiceApplication.java`
+3. Настроены повторы на вызове recommendation-сервиса:
+   - `@Retryable` на `RecommendationGateway.findRecommendedGameIds(...)`
+   - retry включается для:
+     - `ResourceAccessException`
+     - `HttpServerErrorException`
+     - `HttpClientErrorException.TooManyRequests`
+   - файл: `src/main/java/ru/school21/reliability/adapter/recommendation/RecommendationGateway.java`
+4. Настройки retry вынесены в Spring Boot конфиг:
+   - `retry.recommendation.max-attempts`
+   - `retry.recommendation.delay-ms`
+   - `retry.recommendation.multiplier`
+   - файл: `src/main/resources/application.yml`
+5. Для теста настроена заглушка recommendation-сервиса со сценарием:
+   - для `userId=u-retry` сначала `500`, потом `500`, затем `200`
+   - файл: `src/main/java/ru/school21/reliability/adapter/config/DevModeStubConfiguration.java`
+6. Добавлен интеграционный тест retry-кейса:
+   - `shouldReturnSuccessfulResponseOnThirdAttempt`
+   - проверка, что итоговый ответ успешен и в recommendation-stub ушло ровно 3 запроса
+   - файл: `src/test/java/ru/school21/reliability/web/RetryIntegrationTest.java`
+7. Добавлен тестовый профиль retry:
+   - `src/test/resources/application-retry-test.yml`
+8. Добавлен runtime-профиль и Run Configuration для ручной проверки:
+   - профиль: `src/main/resources/application-retry-test.yml`
+   - IDEA: `.idea/runConfigurations/Game_Recommendation_retry_test.xml`
+   - запуск с профилями: `dev-mode,retry-test`
+9. Добавлен bash-скрипт для ручного прогона retry-сценария:
+   - `scripts/check-retry.sh`
+   - скрипт отправляет запрос `userId=u-retry` и выводит HTTP-код, `time_total_sec` и тело ответа.
+
+## Практические уточнения по Retry
+
+1. Порядок паттернов в нашем потоке:
+   - `RateLimiter` ограничивает входящий трафик;
+   - `Retry` повторяет временно неуспешный outbound-вызов;
+   - `CircuitBreaker` при накоплении ошибок размыкает цепь и перестает отправлять новые вызовы в upstream.
+
+2. Как читать `time_total_sec` в `scripts/check-retry.sh`:
+   - это суммарное время одного клиентского запроса до нашего API;
+   - отдельные времена 1-й/2-й/3-й попытки retry внутри бэкенда в этом скрипте не видны.
+
+3. Какие ошибки ретраим на практике:
+   - обычно не ретраим `403 Forbidden` (как правило, не временная проблема);
+   - ограниченно ретраим `429`, `5xx` и timeout-ошибки;
+   - всегда ограничиваем число попыток и задержку, чтобы не создать retry storm.

@@ -1,0 +1,14 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Game Recommendation (retry-test)" type="Application" factoryName="Application">
+    <option name="MAIN_CLASS_NAME" value="ru.school21.reliability.GameRecommendationServiceApplication" />
+    <module name="game-recommendation-service.main" />
+    <option name="VM_PARAMETERS" value="-Xms256m -Xmx512m" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
+    <envs>
+      <env name="SPRING_PROFILES_ACTIVE" value="dev-mode,retry-test" />
+    </envs>
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

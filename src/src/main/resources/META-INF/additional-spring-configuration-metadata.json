@@ -1,0 +1,19 @@
+{
+  "properties": [
+    {
+      "name": "retry.recommendation.max-attempts",
+      "type": "java.lang.Integer",
+      "description": "Maximum retry attempts for recommendation service calls."
+    },
+    {
+      "name": "retry.recommendation.delay-ms",
+      "type": "java.lang.Long",
+      "description": "Delay in milliseconds between retry attempts."
+    },
+    {
+      "name": "retry.recommendation.multiplier",
+      "type": "java.lang.Double",
+      "description": "Backoff multiplier for retry delay."
+    }
+  ]
+}

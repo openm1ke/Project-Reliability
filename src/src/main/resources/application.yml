@@ -34,3 +34,9 @@ resilience4j:
         failure-rate-threshold: 50
         wait-duration-in-open-state: 30s
         permitted-number-of-calls-in-half-open-state: 5
+
+retry:
+  recommendation:
+    max-attempts: 3
+    delay-ms: 100
+    multiplier: 1.0

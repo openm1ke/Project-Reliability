@@ -1,0 +1,11 @@
+stub:
+  recommendation:
+    port: 8391
+  game:
+    port: 8392
+
+retry:
+  recommendation:
+    max-attempts: 3
+    delay-ms: 20
+    multiplier: 1.0

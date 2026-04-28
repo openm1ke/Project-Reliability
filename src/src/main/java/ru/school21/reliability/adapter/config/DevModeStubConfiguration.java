@@ -8,6 +8,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
+import com.github.tomakehurst.wiremock.stubbing.Scenario;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -78,6 +79,39 @@ public class DevModeStubConfiguration {
             .withQueryParam("userId", equalTo("u-cb-fail"))
             .atPriority(3)
             .willReturn(aResponse().withStatus(500)));
+
+    String retryScenario = "recommendation-retry-scenario";
+    server.stubFor(
+        get(urlPathEqualTo("/recommendations"))
+            .withQueryParam("userId", equalTo("u-retry"))
+            .inScenario(retryScenario)
+            .whenScenarioStateIs(Scenario.STARTED)
+            .willSetStateTo("second-fail")
+            .atPriority(4)
+            .willReturn(aResponse().withStatus(500)));
+
+    server.stubFor(
+        get(urlPathEqualTo("/recommendations"))
+            .withQueryParam("userId", equalTo("u-retry"))
+            .inScenario(retryScenario)
+            .whenScenarioStateIs("second-fail")
+            .willSetStateTo("success")
+            .atPriority(4)
+            .willReturn(aResponse().withStatus(500)));
+
+    server.stubFor(
+        get(urlPathEqualTo("/recommendations"))
+            .withQueryParam("userId", equalTo("u-retry"))
+            .inScenario(retryScenario)
+            .whenScenarioStateIs("success")
+            .atPriority(4)
+            .willReturn(
+                okJson(
+                    """
+                    {
+                      "gameIds": [101]
+                    }
+                    """)));
 
     server.stubFor(
         get(urlPathEqualTo("/recommendations"))
