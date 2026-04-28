@@ -75,6 +75,12 @@ public class DevModeStubConfiguration {
 
     server.stubFor(
         get(urlPathEqualTo("/recommendations"))
+            .withQueryParam("userId", equalTo("u-cb-fail"))
+            .atPriority(3)
+            .willReturn(aResponse().withStatus(500)));
+
+    server.stubFor(
+        get(urlPathEqualTo("/recommendations"))
             .withQueryParam("userId", matching(".*"))
             .atPriority(10)
             .willReturn(

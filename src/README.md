@@ -488,3 +488,94 @@
    - запустить Run Configuration: `Game Recommendation (rate-limit-test)`
    - открыть и выполнить запросы из файла: `rest/rate-limiter.http`
    - ожидаемо: первые 2 запроса `200`, последующие в окне лимита `429`
+
+# Задание 6. Circuit Breaker
+
+## Вопросы тимлида и ответы
+
+1. **Для чего нужен Circuit Breaker? Почему так называется?**
+   - Circuit Breaker защищает систему от каскадных сбоев при проблемах внешнего сервиса.
+   - Когда ошибок слишком много, он «размыкает цепь» и перестает отправлять новые запросы во внешний сервис.
+   - Аналогия с электрическим автоматом: при аварии цепь разрывается, чтобы не сгорело всё остальное.
+
+2. **Как работает Circuit Breaker?**
+   - `CLOSED`: запросы проходят, собирается статистика ошибок.
+   - `OPEN`: новые запросы не отправляются наружу, сразу получают локальный отказ.
+   - `HALF_OPEN`: после паузы пускается ограниченное число пробных запросов; если успешно — обратно в `CLOSED`, иначе снова `OPEN`.
+
+3. **Как обработать ситуацию, когда запрос не отправлен из-за Circuit Breaker?**
+   - Обрабатывать `CallNotPermittedException` и возвращать клиенту предсказуемый код/тело ошибки.
+   - В проекте это `503 Service Unavailable` с единым форматом error-response.
+
+4. **Как подобрать параметры Circuit Breaker?**
+   - По прод-метрикам ошибок/латентности и по нагрузочным тестам.
+   - Важно подобрать размер окна, минимальное число вызовов, порог ошибки и время в `OPEN`.
+   - Цель: не срабатывать слишком рано, но и не продолжать «добивать» упавший upstream.
+
+5. **Что будет при слишком маленьком пороге или слишком коротком ожидании?**
+   - Слишком маленький порог: частые ложные срабатывания, деградация доступности.
+   - Слишком короткий `waitDurationInOpenState`: частые бесполезные «пробы», лишняя нагрузка на нестабильный сервис.
+
+6. **Порог лучше абсолютный или относительный?**
+   - Обычно удобнее относительный (процент ошибок), но только при достаточном `minimum-number-of-calls`.
+   - На очень малом числе вызовов процент может быть шумным, поэтому важна минимальная выборка.
+
+## Сделано
+
+1. Добавлен Circuit Breaker на вызов recommendation-сервиса:
+   - `@CircuitBreaker(name = "recommendation-service-cb")`
+   - файл: `src/main/java/ru/school21/reliability/adapter/recommendation/RecommendationGateway.java`
+2. Настроена заглушка recommendation-сервиса на ошибку:
+   - для `userId=u-cb-fail` WireMock возвращает `500`
+   - файл: `src/main/java/ru/school21/reliability/adapter/config/DevModeStubConfiguration.java`
+3. Добавлена обработка открытого breaker:
+   - `CallNotPermittedException -> 503 Service Unavailable`
+   - единый формат ошибки
+   - файл: `src/main/java/ru/school21/reliability/web/error/GlobalExceptionHandler.java`
+4. Настройки Circuit Breaker вынесены в конфиг:
+   - рабочие параметры: `src/main/resources/application.yml`
+   - тестовый профиль для быстрого открытия breaker: `src/test/resources/application-circuit-breaker-test.yml`
+5. Добавлен интеграционный тест, который открывает breaker и проверяет, что вызовы во внешний сервис прекращаются:
+   - `shouldOpenCircuitBreakerAndStopSendingRequestsToRecommendationService`
+   - файл: `src/test/java/ru/school21/reliability/web/CircuitBreakerIntegrationTest.java`
+   - проверка: после открытия breaker часть ответов `503`, а количество реальных запросов к recommendation-stub не растет.
+6. Добавлен runtime-профиль для ручной демонстрации Circuit Breaker:
+   - `src/main/resources/application-circuit-breaker-test.yml`
+   - запуск с профилями: `dev-mode,circuit-breaker-test`
+7. Добавлен bash-скрипт для ручной проверки с замером времени ответов:
+   - `scripts/check-circuit-breaker.sh`
+   - скрипт отправляет серию запросов, печатает `status` и `time_total_sec` для каждого запроса, а в конце выводит `total_requests` и количество ответов по каждому HTTP-коду.
+8. Добавлен Run Configuration для IDEA:
+   - `Game Recommendation (circuit-breaker-test)`
+   - файл: `.idea/runConfigurations/Game_Recommendation_circuit_breaker_test.xml`
+
+## Параметры Circuit Breaker
+
+1. `resilience4j.circuitbreaker.instances.recommendation-service-cb.sliding-window-type=COUNT_BASED`
+   - Окно статистики считается по числу вызовов, а не по времени.
+   - Это удобно, когда хотим открывать breaker после фиксированного количества неудачных запросов.
+
+2. `sliding-window-size`
+   - Размер окна статистики (сколько последних вызовов учитывать).
+   - В `application.yml`: `100` (более стабильная оценка в рабочем режиме).
+   - В `application-circuit-breaker-test.yml`: `4` (быстрое воспроизводимое открытие в тесте).
+
+3. `minimum-number-of-calls`
+   - Минимум вызовов до начала расчета failure rate.
+   - В `application.yml`: `20` (чтобы не реагировать на случайный шум из 1-2 ошибок).
+   - В тестовом профиле: `4` (чтобы не делать длинные прогоны).
+
+4. `failure-rate-threshold=50`
+   - Порог процента ошибок, при котором breaker открывается.
+   - Значение `50` означает: если половина и более вызовов в окне ошибочные, переходим в `OPEN`.
+
+5. `wait-duration-in-open-state`
+   - Сколько держать breaker в состоянии `OPEN` до перехода в `HALF_OPEN`.
+   - В `application.yml`: `30s` (разумная пауза на восстановление upstream).
+   - В тестовом профиле: `60s` (чтобы в тесте breaker гарантированно оставался `OPEN`, без флапов).
+
+6. `permitted-number-of-calls-in-half-open-state`
+   - Сколько пробных вызовов разрешено в `HALF_OPEN`.
+   - В `application.yml`: `5`.
+   - В тестовом профиле: `2`.
+   - Если пробные вызовы успешны — breaker закрывается; если нет — снова открывается.

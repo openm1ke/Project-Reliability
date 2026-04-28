@@ -1,5 +1,6 @@
 package ru.school21.reliability.web.error;
 
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import io.github.resilience4j.ratelimiter.RequestNotPermitted;
 import java.time.Instant;
 import java.util.Set;
@@ -19,8 +20,16 @@ public class GlobalExceptionHandler {
       "Upstream service timeout. Please try again later.";
   private static final String RATE_LIMIT_MESSAGE =
       "Too many requests. Please retry later.";
+  private static final String CIRCUIT_BREAKER_OPEN_MESSAGE =
+      "Upstream service is temporarily unavailable. Please try again later.";
   private static final Set<String> TIMEOUT_EXCEPTION_NAMES =
       Set.of("SocketTimeoutException", "HttpTimeoutException", "ConnectTimeoutException");
+
+  /** Handles blocked calls when circuit breaker is open. */
+  @ExceptionHandler(CallNotPermittedException.class)
+  public ResponseEntity<ApiErrorResponse> handleCircuitBreakerOpen() {
+    return buildResponse(HttpStatus.SERVICE_UNAVAILABLE, CIRCUIT_BREAKER_OPEN_MESSAGE);
+  }
 
   /** Handles rejected requests due to rate limiting. */
   @ExceptionHandler(RequestNotPermitted.class)

@@ -1,5 +1,6 @@
 package ru.school21.reliability.adapter.recommendation;
 
+import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -24,6 +25,7 @@ public class RecommendationGateway {
   }
 
   /** Gets recommended game ids from external recommendation service. */
+  @CircuitBreaker(name = "recommendation-service-cb")
   public List<Long> findRecommendedGameIds(String userId) {
     RecommendationIdsResponse response =
         recommendationRestClient.get()
